@@ -7,7 +7,7 @@ import { CartIconClient } from "./cart-client";
 import { NAV_CHIP_CLASS } from "./nav-chip";
 
 export async function CartIcon() {
-  const cart = await withFallback(getCart(), undefined);
+  const cart = await withFallback(getCart(), undefined, "cart-seed");
   return <CartIconClient cartLabel="Bag" initialCart={cart ?? null} />;
 }
 
