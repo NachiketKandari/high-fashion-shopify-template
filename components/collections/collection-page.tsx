@@ -16,8 +16,9 @@ import { Link } from "@/components/ui/link";
 import { Page } from "@/components/ui/page";
 import { Skeleton } from "@/components/ui/skeleton";
 import { PRODUCTS_PER_PAGE } from "@/lib/collections";
+import { getCollectionProductCounts } from "@/lib/collections/server";
 import type { Collection, SortValue } from "@/lib/collections/types";
-import { COLLECTION_TABS } from "@/lib/nav";
+import { getCollectionTabs } from "@/lib/nav";
 
 interface CollectionLayoutProps {
   children: ReactNode;
@@ -38,12 +39,17 @@ export function CollectionLayout({
       {collection.id ? (
         <CollectionViewedTracker collection={{ handle: collection.handle, id: collection.id }} />
       ) : null}
-      <Page className="pt-6">
+      <Page className="flex flex-1 flex-col pt-6">
         <CollectionBrowseFrame handle={handle} path={`/collections/${handle}`}>
           <CollectionHeader collection={collection} handle={handle} homeLabel="Home" />
           <Container>
-            <div className="grid gap-6">
-              <CollectionTabs activeHandle={handle} />
+            <CollectionTabs activeHandle={handle} />
+          </Container>
+          <div
+            className="sticky top-(--header-bar-h) z-(--z-mega) mt-6 border-b border-rule bg-paper pb-2"
+            data-slot="browse-controls"
+          >
+            <Container>
               <div className="grid gap-2">
                 <BrowseToolbar
                   filters={<PublishedCollectionFilters fallback={<CollectionFiltersSkeleton />} />}
@@ -51,9 +57,9 @@ export function CollectionLayout({
                 />
                 <CollectionActiveFilters />
               </div>
-            </div>
-          </Container>
-          <div className="mt-4 desktop:mt-6">{children}</div>
+            </Container>
+          </div>
+          <div className="mt-2 flex flex-1 flex-col desktop:mt-4">{children}</div>
         </CollectionBrowseFrame>
       </Page>
     </>
@@ -85,40 +91,62 @@ async function SearchParamsRead({ searchParams }: { searchParams: Promise<unknow
 
 export function CollectionDetailSkeleton() {
   return (
-    <Page aria-busy="true" className="pt-6">
+    <Page aria-busy="true" className="flex flex-1 flex-col pt-6">
       <Container>
-        <div className="grid gap-6">
-          <div className="flex flex-wrap gap-x-6 gap-y-2">
-            {[56, 44, 38, 48, 42, 60, 66, 48, 82, 38, 42].map((width, index) => (
-              <Skeleton className="h-5" key={index} style={{ width }} />
-            ))}
-          </div>
-          <BrowseToolbarFallback />
+        <div className="flex flex-nowrap gap-x-6 overflow-hidden">
+          {[56, 44, 38, 48, 42, 60, 66, 48, 82, 38, 42].map((width, index) => (
+            <Skeleton className="h-9" key={index} style={{ width }} />
+          ))}
         </div>
       </Container>
-      <div className="mt-4 desktop:mt-6">
+      <div className="mt-6 border-b border-rule bg-paper pb-2">
+        <Container>
+          <BrowseToolbarFallback />
+        </Container>
+      </div>
+      <div className="mt-2 flex flex-1 flex-col desktop:mt-4">
         <BrowseGridSkeleton count={PRODUCTS_PER_PAGE} />
       </div>
     </Page>
   );
 }
 
-function CollectionTabs({ activeHandle }: { activeHandle: string }) {
+async function CollectionTabs({ activeHandle }: { activeHandle: string }) {
+  const tabs = getCollectionTabs(activeHandle);
+  const counts = await getCollectionProductCounts(
+    tabs.map((tab) => tab.href.slice("/collections/".length)),
+  );
+  const activeHref = `/collections/${activeHandle}`;
+
   return (
-    <nav aria-label="Collections" className="flex flex-wrap items-center gap-x-6 gap-y-2">
-      {COLLECTION_TABS.map((tab) => {
-        const active = tab.href === `/collections/${activeHandle}`;
+    <nav
+      aria-label="Collections"
+      className="relative flex min-w-0 flex-nowrap items-center gap-x-6 overflow-x-auto overscroll-x-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+    >
+      {tabs.map((tab) => {
+        const handle = tab.href.slice("/collections/".length);
+        const count = counts[handle];
+        const active = tab.href === activeHref;
+        if (count === 0 && !active) return null;
         return (
           <Link
             aria-current={active ? "page" : undefined}
             className={cn(
-              "focus-ring flex min-h-9 min-w-9 items-center justify-center",
-              active ? "type-tab-active" : "type-caption",
+              "type-caption focus-ring flex min-h-9 min-w-9 shrink-0 items-center justify-center gap-1.5 transition-colors",
+              active ? "text-ink-strong" : "text-ink-muted hover:text-ink",
             )}
             href={tab.href}
             key={tab.href}
           >
-            {tab.label}
+            <span className={active ? "underline decoration-1 underline-offset-4" : undefined}>
+              {tab.label}
+            </span>
+            {count !== null && count !== undefined ? (
+              <span className="type-label tabular-nums text-ink-muted">
+                {count}
+                <span className="sr-only"> products</span>
+              </span>
+            ) : null}
           </Link>
         );
       })}

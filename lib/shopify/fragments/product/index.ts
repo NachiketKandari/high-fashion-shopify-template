@@ -150,6 +150,8 @@ export const PRODUCT_CARD_FRAGMENT = gql(
     vendor
     availableForSale
     isGiftCard
+    tags
+    totalInventory
     featuredImage {
       url
         altText
@@ -173,6 +175,7 @@ export const PRODUCT_CARD_FRAGMENT = gql(
       }
     }
     selectedOrFirstAvailableVariant {
+      quantityAvailable
       selectedOptions {
         name
         value

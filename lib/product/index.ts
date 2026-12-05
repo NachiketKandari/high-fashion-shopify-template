@@ -3,6 +3,7 @@ import { buildProductSelectionSearchParams, getSelectedProductOptions } from "@s
 import type { Image, MediaItem } from "@/lib/media/types";
 import type {
   OptionValueSwatch,
+  ProductCard,
   ProductDetails,
   ProductOption,
   ProductVariant,
@@ -83,6 +84,44 @@ export function requiresBundleConfiguration(
 }
 
 export const LOW_STOCK_THRESHOLD = 5;
+
+export type ProductBadgeTone = "low-stock" | "new" | "sale" | "sold-out";
+
+export interface ProductBadge {
+  label: string;
+  tone: ProductBadgeTone;
+}
+
+// One status per card: sold out, then a real markdown, then scarcity, then the merchant's new tag.
+export function getProductStatusBadge(
+  product: Pick<
+    ProductCard,
+    "availableForSale" | "compareAtPrice" | "price" | "tags" | "totalInventory"
+  >,
+): ProductBadge | null {
+  if (!product.availableForSale) return { label: "Sold out", tone: "sold-out" };
+
+  if (isMarkedDown(product.price.amount, product.compareAtPrice?.amount)) {
+    return { label: "Sale", tone: "sale" };
+  }
+
+  const inventory = product.totalInventory;
+  if (
+    inventory !== null &&
+    inventory !== undefined &&
+    inventory > 0 &&
+    inventory <= LOW_STOCK_THRESHOLD
+  ) {
+    return { label: "Low stock", tone: "low-stock" };
+  }
+
+  const tags = product.tags?.map((tag) => tag.toLowerCase()) ?? [];
+  if (tags.includes("new") || tags.includes("new-in")) {
+    return { label: "New", tone: "new" };
+  }
+
+  return null;
+}
 
 // Inventory is null when the store does not expose it to the storefront token, so absence is the default.
 export function getLowStockLabel(quantityAvailable: number | null | undefined): string | null {
