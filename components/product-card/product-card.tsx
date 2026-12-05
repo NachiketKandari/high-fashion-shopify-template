@@ -7,7 +7,7 @@ import { WishlistButton } from "@/components/product-card/wishlist-button";
 import { Price } from "@/components/product/price";
 import { ImagePlaceholder } from "@/components/ui/image-placeholder";
 import { Link } from "@/components/ui/link";
-import { buildProductUrl } from "@/lib/product";
+import { buildProductUrl, getProductStatusBadge } from "@/lib/product";
 import { getColorSwatch } from "@/lib/product/color-swatches";
 import { isSizeOption } from "@/lib/product/sizes";
 import type { ProductCard as ProductCardType } from "@/lib/product/types";
@@ -40,10 +40,12 @@ function ProductTitleLink({
   className,
   href,
   title,
+  titleClassName,
 }: {
   className?: string;
   href: string;
   title: string;
+  titleClassName?: string;
 }) {
   return (
     <Link
@@ -54,7 +56,7 @@ function ProductTitleLink({
       )}
       href={href}
     >
-      <span className="truncate">{title}</span>
+      <span className={cn("min-w-0", titleClassName ?? "truncate")}>{title}</span>
     </Link>
   );
 }
@@ -72,6 +74,25 @@ function cardSwatch(value: { name: string; swatch?: { color?: string; image?: st
   return color || value.swatch?.image
     ? { ...value.swatch, ...(color ? { color } : {}) }
     : undefined;
+}
+
+function ProductBadge({
+  product,
+  soldOutLabel,
+}: {
+  product: ProductCardType;
+  soldOutLabel: string;
+}) {
+  const badge = getProductStatusBadge(product);
+  if (!badge) return null;
+  return (
+    <span
+      className="type-label absolute top-2 left-2 z-10 flex min-h-6 items-center border border-rule bg-paper/95 px-2 text-ink-strong"
+      data-slot="product-badge"
+    >
+      {badge.tone === "sold-out" ? soldOutLabel : badge.label}
+    </span>
+  );
 }
 
 export function ProductCard({
@@ -94,10 +115,11 @@ export function ProductCard({
   const colorOption = product.options?.find((option) =>
     option.values.some((value) => cardSwatch(value)),
   );
-  const colorValues = colorOption?.values.filter((value) => cardSwatch(value)).slice(0, 4) ?? [];
+  const colorValues = colorOption?.values.filter((value) => cardSwatch(value)) ?? [];
+  const visibleColorValues = colorValues.slice(0, 4);
   const sizeOption = product.options?.find((option) => isSizeOption(option.name));
   const sizeHrefs =
-    sizeOption?.values.slice(0, 5).map((value) => ({
+    sizeOption?.values.map((value) => ({
       available: value.available ?? true,
       href: buildProductUrl(product.handle, [
         ...(product.defaultVariantSelectedOptions ?? []).filter(
@@ -118,7 +140,7 @@ export function ProductCard({
           isCart
             ? "relative mx-auto aspect-[2/3] w-full max-w-[250px] overflow-hidden bg-surface desktop:aspect-[250/447]"
             : isBrowse
-              ? "relative aspect-[3/4] overflow-hidden bg-paper desktop:aspect-[4/5] [[data-card-density=gallery]_&]:aspect-[2/3]"
+              ? "relative aspect-[2/3] overflow-hidden bg-paper"
               : cn(
                   "relative overflow-hidden bg-surface",
                   mediaAspect === "5/9" ? "aspect-[5/9]" : "aspect-[2/3]",
@@ -155,29 +177,38 @@ export function ProductCard({
           </Link>
         )}
 
-        {!product.availableForSale ? (
-          <span className="type-label absolute inset-0 flex items-center justify-center bg-black/55 text-inverse">
-            {outOfStockText}
-          </span>
-        ) : null}
+        {!isCart ? <ProductBadge product={product} soldOutLabel={outOfStockText} /> : null}
 
-        {showSwatches && !isBrowse && colorValues.length > 0 ? (
-          <span className="absolute top-3.5 right-3.5 flex gap-2">
-            {colorValues.map((value) => (
+        {showSwatches && !isCart && visibleColorValues.length > 0 ? (
+          <span className="absolute top-2 right-2 z-10 flex items-center gap-1.5">
+            {visibleColorValues.map((value) => (
               <span
-                className="size-2.5 ring-1 ring-ink/10"
+                className="size-3 ring-1 ring-ink/15"
                 key={value.name}
                 style={swatchStyle(cardSwatch(value))}
               >
                 <span className="sr-only">{value.name}</span>
               </span>
             ))}
+            {colorValues.length > visibleColorValues.length ? (
+              <span className="type-label flex h-4 min-w-4 items-center justify-center bg-paper/85 px-1 text-ink-strong">
+                +{colorValues.length - visibleColorValues.length}
+              </span>
+            ) : null}
           </span>
         ) : null}
 
         {showActions ? (
           <>
-            {!isBrowse ? <WishlistButton product={product} /> : null}
+            {isBrowse ? (
+              <WishlistButton
+                className={sizeHrefs.length > 0 ? "bottom-2 tablet:bottom-13" : "bottom-2"}
+                product={product}
+                variant="plate"
+              />
+            ) : (
+              <WishlistButton product={product} />
+            )}
             {!isBrowse ? (
               <QuickShop
                 handle={product.handle}
@@ -210,12 +241,13 @@ export function ProductCard({
         </div>
       ) : isBrowse ? (
         <div className="grid gap-1 px-6 pt-2 desktop:pt-6">
-          <div className="flex min-w-0 items-start justify-between gap-2">
-            <h3 className="type-caption min-w-0 flex-1 text-ink">
-              <ProductTitleLink className="min-h-0" href={href} title={product.title} />
-            </h3>
-            {showActions ? <WishlistButton product={product} variant="inline" /> : null}
-          </div>
+          <h3 className="type-caption min-w-0 text-ink">
+            <ProductTitleLink
+              href={href}
+              title={product.title}
+              titleClassName="line-clamp-2 tablet:line-clamp-1"
+            />
+          </h3>
           {showPrice ? (
             <div className="flex flex-wrap items-baseline gap-x-1.5">
               {product.maxPrice.amount !== product.price.amount ? (
@@ -237,7 +269,7 @@ export function ProductCard({
             </div>
           ) : null}
           {sizeHrefs.length > 0 ? (
-            <p className="type-label truncate text-ink-muted tablet:hidden">
+            <p className="type-label line-clamp-2 text-ink-muted tablet:hidden">
               Sizes {sizeHrefs.map((size) => size.name).join(" ")}
             </p>
           ) : null}
@@ -245,7 +277,7 @@ export function ProductCard({
       ) : captionLayout === "compact" ? (
         <div className="grid gap-1 px-3 pt-3 desktop:px-6 desktop:pt-6">
           <h3 className="type-caption min-w-0 truncate text-ink">
-            <ProductTitleLink className="min-h-0" href={href} title={product.title} />
+            <ProductTitleLink href={href} title={product.title} />
           </h3>
           {showPrice ? (
             <Price

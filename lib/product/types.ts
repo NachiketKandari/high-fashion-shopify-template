@@ -73,7 +73,9 @@ export interface ProductCard {
   }>;
   price: Money;
   productType?: string;
+  tags?: string[];
   title: string;
+  totalInventory?: number | null;
   vendor?: string;
 }
 

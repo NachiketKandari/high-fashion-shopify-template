@@ -221,6 +221,8 @@ function transformProductCard(
     id: product.id,
     handle: product.handle,
     title: product.title,
+    tags: product.tags,
+    totalInventory: product.totalInventory,
     featuredImage: transformedFeatured,
     hoverImage: extraImages[0] ?? null,
     images,
