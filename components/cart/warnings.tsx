@@ -30,7 +30,7 @@ function LineWarning({ lineId }: { lineId: string }) {
 function CartLevelWarnings() {
   const errors = useCart((state) => state.errors);
   const lines = useCart((state) => state.data.lines.nodes);
-  const visibleLineIds = new Set(lines.filter((line) => line.quantity > 0).map((line) => line.id));
+  const visibleLineIds = new Set(lines.map((line) => line.id));
   const groups = [
     errors.cart,
     ...Array.from(errors.lines.entries())
@@ -50,10 +50,10 @@ function CartWarningMessages({ group }: { group: CartErrorGroup }) {
   if (dismissed) return null;
   const messages = [...group.userErrors, ...group.warnings];
   const heading = group.userErrors.length
-    ? "We couldn't update your cart"
+    ? "We couldn't update your bag"
     : group.warnings.some((warning) => UNAVAILABLE_CODES.has(warning.code))
       ? "Some items are unavailable"
-      : "Your cart was updated";
+      : "Your bag was updated";
   return (
     <div
       role={group.userErrors.length ? "alert" : "status"}
