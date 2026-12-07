@@ -3,6 +3,7 @@ import Image from "next/image";
 
 import { MediaTile } from "@/components/home/media-tile";
 import { ProductRow } from "@/components/home/product-row";
+import { AutoPlayVideo } from "@/components/ui/auto-play-video";
 import { Link } from "@/components/ui/link";
 import { Page } from "@/components/ui/page";
 import { shopConfig } from "@/lib/config";
@@ -47,28 +48,28 @@ export default function HomePage() {
     <Page className="-mt-(--header-total-h) pt-0">
       <section aria-label="Campaign" className="relative">
         <div className="relative aspect-[4/5] overflow-hidden bg-surface-strong desktop:aspect-[1440/812]">
-          <Image
-            alt=""
-            className="object-cover object-[60%_50%] mix-blend-color-burn desktop:object-center"
-            fill
-            fetchPriority="high"
-            loading="eager"
-            preload
-            sizes="100vw"
-            src="/reference/design-i/home/hero-desktop.jpg"
+          <AutoPlayVideo
+            aria-label="Campaign video"
+            className="absolute inset-0 size-full object-cover object-[60%_50%] desktop:object-center"
+            playbackRate={0.75}
+            preload="auto"
+            src="/reference/design-i/home/hero.webm"
           />
-          <h1 className="sr-only">Control Your Nurrative</h1>
-          <div
+          <svg
             aria-hidden="true"
-            className="pointer-events-none absolute inset-0 hidden desktop:block"
+            className="pointer-events-none absolute inset-0 size-full opacity-20 mix-blend-overlay"
           >
-            <span className="absolute top-[75%] left-[45.07%] flex size-6 items-center justify-center rounded-full bg-paper/60">
-              <span className="size-[15.11px] rounded-full bg-paper/60" />
-            </span>
-            <span className="absolute top-[85.96%] left-[18.68%] flex size-6 items-center justify-center rounded-full bg-paper/60">
-              <span className="size-[15.11px] rounded-full bg-paper/60" />
-            </span>
-          </div>
+            <filter id="hero-video-noise">
+              <feTurbulence
+                baseFrequency="0.8"
+                numOctaves="4"
+                stitchTiles="stitch"
+                type="fractalNoise"
+              />
+            </filter>
+            <rect filter="url(#hero-video-noise)" height="100%" width="100%" />
+          </svg>
+          <h1 className="sr-only">Control Your Nurrative</h1>
         </div>
       </section>
 

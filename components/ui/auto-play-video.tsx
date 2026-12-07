@@ -14,6 +14,7 @@ interface AutoPlayVideoProps extends Omit<
   ComponentProps<"video">,
   "autoPlay" | "loop" | "muted" | "onCanPlay" | "playsInline" | "ref"
 > {
+  playbackRate?: number;
   previewImage?: AutoPlayVideoPreviewImage | null;
   previewImageFetchPriority?: "auto" | "high" | "low";
   previewImageLoading?: "eager" | "lazy";
@@ -32,6 +33,7 @@ function prefersReducedMotion() {
 }
 
 export function AutoPlayVideo({
+  playbackRate,
   previewImage,
   previewImageFetchPriority,
   previewImageLoading,
@@ -51,6 +53,9 @@ export function AutoPlayVideo({
   useEffect(() => {
     const el = videoRef.current;
     if (!el) return;
+    if (playbackRate !== undefined) {
+      el.playbackRate = playbackRate;
+    }
     if (!playing) {
       el.pause();
       return;
@@ -72,7 +77,7 @@ export function AutoPlayVideo({
     return () => {
       observer.disconnect();
     };
-  }, [playing]);
+  }, [playbackRate, playing]);
 
   return (
     <>
