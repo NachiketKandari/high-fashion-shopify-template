@@ -121,7 +121,9 @@ export function AnalyticsComponents() {
       {shopConfig.analytics.vercel.isEnabled ? <Analytics /> : null}
       {shopConfig.analytics.speedInsights.isEnabled ? <SpeedInsights /> : null}
       {gtmId ? <GoogleTagManager gtmId={gtmId} /> : null}
-      {isShopifyScriptsEnabled && <ShopifyScriptsTracker i18n={i18n} shop={shop} />}
+      {isShopifyScriptsEnabled && (
+        <ShopifyScriptsTracker gaEnabled={Boolean(gtmId || gaMeasurementId)} i18n={i18n} shop={shop} />
+      )}
     </>
   );
 }
@@ -156,11 +158,11 @@ The storefront sends page, product, collection, search, cart-view, and confirmed
 
 Consent mode is set by `analytics.shopify.consent.mode` in `lib/config/index.ts` and defaults to `default-banner`, which renders Shopify's hosted privacy banner for visitors in regions that require consent. Use `custom-banner` when the storefront supplies its own consent UI. Do not ship `no-banner` in production unless consent is handled elsewhere, because visitors in those regions can never grant consent and their events are dropped.
 
-Third-party analytics can subscribe through the same destination API, so consent gating and buffered replay remain centralized. Register destinations with `addAnalyticsDestination()` from `lib/analytics/client.ts`; do not publish cart-change events manually.
+Third-party analytics can subscribe through the same destination API, so consent gating and buffered replay remain centralized. Register destinations with `addAnalyticsDestination()` from `lib/analytics/client.ts`; do not publish cart-change events manually. The shipped storefront registers a `ga4` destination (`registerGaDestination` in `lib/analytics/client.ts`, payload mapping in `lib/analytics/index.ts`) whenever `NEXT_PUBLIC_GA_MEASUREMENT_ID` or `NEXT_PUBLIC_GTM_ID` is set, maps bus events to GA4 ecommerce events, and sends SPA `page_view` events from a pathname announcer beside the tag; `lib/config/index.ts` mounts Shopify scripts for GA/GTM env presence as well as for the Shopify analytics and WebMCP gates.
 
 ## Guardrails
 
-- Keep root analytics providers and their gates in `components/analytics/index.tsx`; mount Shopify scripts when Shopify analytics, consent, or WebMCP is enabled.
+- Keep root analytics providers and their gates in `components/analytics/index.tsx`; mount Shopify scripts when Shopify analytics or WebMCP is enabled, or when a GA/GTM env var is set. Consent mode only configures the mounted scripts: `custom-banner` requires the `setup` callback that syncs the storefront's own consent choice into Shopify's Customer Privacy API.
 - Always mount `<AnalyticsComponents />` from the root layout, even when every provider is disabled.
 - The GTM container ID must come from `NEXT_PUBLIC_GTM_ID`, never hardcoded. The provider renders nothing if the env var is missing.
 - Use `@next/third-parties/google` for GTM, not a manual `<script>` tag. The Next.js component handles script loading and performance optimization.

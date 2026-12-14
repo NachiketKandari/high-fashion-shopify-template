@@ -1,0 +1,147 @@
+import type {
+  AnalyticsCart,
+  AnalyticsCartLine,
+  CartLineUpdatePayload,
+  CollectionViewPayload,
+  ProductPayload,
+  ProductViewPayload,
+  SearchViewPayload,
+} from "@shopify/hydrogen";
+import type { MoneyV2 } from "@shopify/hydrogen/storefront-api-types";
+
+export type GaCartParams = {
+  currency?: string;
+  items: GaItem[];
+  value: number;
+};
+
+export type GaItem = {
+  item_brand?: string;
+  item_category?: string;
+  item_id: string;
+  item_name: string;
+  item_variant?: string;
+  price: number;
+  quantity: number;
+};
+
+export type GaListParams = {
+  item_list_id?: string;
+  item_list_name?: string;
+};
+
+export type GaSearchParams = {
+  search_term: string;
+};
+
+function parseAmount(amount: string): number {
+  const value = Number.parseFloat(amount);
+  return Number.isFinite(value) ? value : 0;
+}
+
+function roundMoney(value: number): number {
+  return Math.round(value * 100) / 100;
+}
+
+function toItemId(id: string): string {
+  return id.split("/").pop() ?? id;
+}
+
+export function gaCartParams(cart: AnalyticsCart | null): GaCartParams {
+  const items = (cart?.lines.nodes ?? []).map((line) => gaItemFromCartLine(line, line.quantity));
+  const subtotal = cart?.cost?.subtotalAmount as MoneyV2 | undefined;
+  const value = subtotal?.amount
+    ? parseAmount(subtotal.amount)
+    : roundMoney(items.reduce((sum, item) => sum + item.price * item.quantity, 0));
+  const currency = subtotal?.currencyCode ?? cart?.cost?.totalAmount?.currencyCode;
+  return {
+    ...(currency ? { currency } : {}),
+    items,
+    value: roundMoney(value),
+  };
+}
+
+function linePrice(line: AnalyticsCartLine): { amount: string; currencyCode?: string } | undefined {
+  const lineCost = (line as unknown as { cost?: { amountPerQuantity?: MoneyV2 } }).cost
+    ?.amountPerQuantity;
+  return line.merchandise.price ?? lineCost;
+}
+
+export function gaItemFromCartLine(line: AnalyticsCartLine, quantity: number): GaItem {
+  const { merchandise } = line;
+  const price = linePrice(line);
+  return {
+    ...(merchandise.product.vendor ? { item_brand: merchandise.product.vendor } : {}),
+    ...(merchandise.product.productType ? { item_category: merchandise.product.productType } : {}),
+    item_id: toItemId(merchandise.id),
+    item_name: merchandise.product.title,
+    item_variant: merchandise.title,
+    price: parseAmount(price?.amount ?? ""),
+    quantity,
+  };
+}
+
+export function gaItemFromProduct(product: ProductPayload): GaItem {
+  return {
+    ...(product.vendor ? { item_brand: product.vendor } : {}),
+    ...(product.productType ? { item_category: product.productType } : {}),
+    item_id: toItemId(product.variantId),
+    item_name: product.title,
+    item_variant: product.variantTitle,
+    price: parseAmount(product.price.amount),
+    quantity: product.quantity,
+  };
+}
+
+export function gaListParams(payload: CollectionViewPayload): GaListParams {
+  const { handle, id } = payload.collection;
+  return { item_list_id: toItemId(id), item_list_name: handle };
+}
+
+export function gaProductAddedParams(payload: CartLineUpdatePayload): GaCartParams {
+  const line = payload.currentLine ?? payload.prevLine;
+  if (!line) return { items: [], value: 0 };
+  const quantity = payload.currentLine
+    ? Math.max(1, payload.currentLine.quantity - (payload.prevLine?.quantity ?? 0))
+    : 0;
+  const item = gaItemFromCartLine(line, quantity);
+  const currency = linePrice(line)?.currencyCode;
+  return {
+    ...(currency ? { currency } : {}),
+    items: [item],
+    value: roundMoney(item.price * item.quantity),
+  };
+}
+
+export function gaProductRemovedParams(payload: CartLineUpdatePayload): GaCartParams {
+  const line = payload.prevLine ?? payload.currentLine;
+  if (!line) return { items: [], value: 0 };
+  const quantity = payload.prevLine
+    ? Math.max(1, payload.prevLine.quantity - (payload.currentLine?.quantity ?? 0))
+    : 0;
+  const item = gaItemFromCartLine(line, quantity);
+  const currency = linePrice(line)?.currencyCode;
+  return {
+    ...(currency ? { currency } : {}),
+    items: [item],
+    value: roundMoney(item.price * item.quantity),
+  };
+}
+
+export function gaSearchParams(payload: SearchViewPayload): GaSearchParams {
+  return { search_term: payload.searchTerm };
+}
+
+export function gaViewItemParams(payload: ProductViewPayload): GaCartParams {
+  const items = payload.products.map(gaItemFromProduct);
+  const first = payload.products[0];
+  return {
+    ...(first?.price.currencyCode ? { currency: first.price.currencyCode } : {}),
+    items,
+    value: roundMoney(items.reduce((sum, item) => sum + item.price * item.quantity, 0)),
+  };
+}
+
+export function isAnalyticsCart(cart: Record<string, unknown>): cart is AnalyticsCart {
+  return Boolean(cart.id && cart.updatedAt && cart.lines);
+}

@@ -8,7 +8,9 @@ import type { ReactNode } from "react";
 import { Price } from "@/components/product/price";
 import { Button } from "@/components/ui/button";
 import { Link } from "@/components/ui/link";
-import { useCartMutating, useCheckout } from "@/lib/cart/client";
+import { gaCartParams, isAnalyticsCart } from "@/lib/analytics";
+import { pushGaEvent } from "@/lib/analytics/client";
+import { useCart, useCartMutating, useCheckout } from "@/lib/cart/client";
 
 import { DiscountForm } from "./discount-form";
 
@@ -112,6 +114,7 @@ interface CartCheckoutProps {
 }
 
 export function CartCheckout({ label = "Checkout" }: CartCheckoutProps) {
+  const cart = useCart((state) => state.data);
   const {
     checkoutError,
     checkoutErrorId,
@@ -120,6 +123,13 @@ export function CartCheckout({ label = "Checkout" }: CartCheckoutProps) {
     isCheckingOut,
     isCheckoutDisabled,
   } = useCheckout();
+
+  function handleClick() {
+    if (isAnalyticsCart(cart)) {
+      pushGaEvent("begin_checkout", gaCartParams(cart));
+    }
+    void handleCheckout();
+  }
   return (
     <div className="grid gap-2.5">
       <Button
@@ -127,7 +137,7 @@ export function CartCheckout({ label = "Checkout" }: CartCheckoutProps) {
         aria-describedby={checkoutError ? checkoutErrorId : undefined}
         className="w-full"
         disabled={isCheckoutDisabled}
-        onClick={handleCheckout}
+        onClick={handleClick}
       >
         {isCheckingOut ? <Loader2 aria-hidden="true" className="size-4 animate-spin" /> : null}
         {label}

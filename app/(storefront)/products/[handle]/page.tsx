@@ -129,6 +129,7 @@ async function ProductPageContent({
           product={{
             handle: product.handle,
             id: product.id,
+            productType: product.productType,
             title: product.title,
             vendor: product.vendor,
           }}

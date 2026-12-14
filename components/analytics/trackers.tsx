@@ -1,10 +1,11 @@
 "use client";
 
-import type { AnalyticsCart, CollectionViewPayload, ProductPayload } from "@shopify/hydrogen";
+import type { CollectionViewPayload, ProductPayload } from "@shopify/hydrogen";
 import type { MoneyV2 } from "@shopify/hydrogen/storefront-api-types";
 import { usePathname, useSearchParams } from "next/navigation";
 import { use, useEffect, useRef } from "react";
 
+import { isAnalyticsCart } from "@/lib/analytics";
 import { AnalyticsEvent, getAnalytics } from "@/lib/analytics/client";
 import { useCart } from "@/lib/cart/client";
 import type { ProductDetails, ProductVariant } from "@/lib/product/types";
@@ -28,7 +29,11 @@ export function CollectionViewedTracker({
   collection: CollectionViewPayload["collection"];
 }) {
   const { handle, id } = collection;
+  const trackedRef = useRef<string | null>(null);
   useEffect(() => {
+    const key = `${id}:${handle}`;
+    if (trackedRef.current === key) return;
+    trackedRef.current = key;
     getAnalytics()?.publish(AnalyticsEvent.COLLECTION_VIEWED, { collection: { handle, id } });
   }, [handle, id]);
   return null;
@@ -38,11 +43,13 @@ export function PageViewedTracker() {
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const search = searchParams.toString();
+  const trackedRef = useRef<string | null>(null);
 
   useEffect(() => {
-    getAnalytics()?.publish(AnalyticsEvent.PAGE_VIEWED, {
-      url: `${window.location.origin}${pathname}${search ? `?${search}` : ""}`,
-    });
+    const url = `${window.location.origin}${pathname}${search ? `?${search}` : ""}`;
+    if (trackedRef.current === url) return;
+    trackedRef.current = url;
+    getAnalytics()?.publish(AnalyticsEvent.PAGE_VIEWED, { url });
   }, [pathname, search]);
   return null;
 }
@@ -51,7 +58,7 @@ export function ProductViewedTracker({
   product,
   variantPromise,
 }: {
-  product: Pick<ProductDetails, "handle" | "id" | "title" | "vendor">;
+  product: Pick<ProductDetails, "handle" | "id" | "productType" | "title" | "vendor">;
   variantPromise: Promise<ProductVariant | undefined>;
 }) {
   const variant = use(variantPromise);
@@ -62,6 +69,7 @@ export function ProductViewedTracker({
     const payload: ProductPayload = {
       id: product.id,
       price: variant.price as MoneyV2,
+      productType: product.productType,
       quantity: 1,
       title: product.title,
       variantId: variant.id,
@@ -75,12 +83,11 @@ export function ProductViewedTracker({
 }
 
 export function SearchViewedTracker({ searchTerm }: { searchTerm: string }) {
+  const trackedRef = useRef<string | null>(null);
   useEffect(() => {
+    if (!searchTerm || trackedRef.current === searchTerm) return;
+    trackedRef.current = searchTerm;
     getAnalytics()?.publish(AnalyticsEvent.SEARCH_VIEWED, { searchTerm });
   }, [searchTerm]);
   return null;
-}
-
-function isAnalyticsCart(cart: Record<string, unknown>): cart is AnalyticsCart {
-  return Boolean(cart.id && cart.updatedAt && cart.lines);
 }

@@ -7,19 +7,19 @@ always-on backend telemetry.
 
 ## Current coverage
 
-| Signal                  | Current state                                                                                                                                                                             | Always on                               |
-| ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------- |
-| Shopify API errors      | GraphQL partial errors are warned; Storefront failures throw with `{ errors, operation }`.                                                                                                | Yes                                     |
-| Shopify API timings     | Storefront, Customer Account and MCP transports log `durationMs` and `operation`.                                                                                                         | No — only when `DEBUG_SHOPIFY=1`/`true` |
-| Application exceptions  | Uncaught server errors reach the platform log; client errors are not reported anywhere.                                                                                                   | Server: platform only. Client: no.      |
-| Error boundaries        | Root, account and global boundaries render a retry surface. They do not log or report the error.                                                                                          | UI yes, reporting no                    |
-| Request correlation     | None. Shopify request IDs are deliberately blanked; no request ID is generated or propagated.                                                                                             | No                                      |
-| Webhook deliveries      | Invalid signatures and payload parse failures are logged. Successful deliveries and invalidations are not.                                                                                | Failures only                           |
-| Cache invalidation      | `revalidateTag` calls and results are not logged.                                                                                                                                         | No                                      |
-| Product analytics       | GA4 or GTM when configured by env; Vercel Analytics, Speed Insights and Shopify analytics are opt-in and off by default.                                                                  | Only GA4/GTM when env vars are set      |
-| RUM / Web Vitals        | Speed Insights when enabled; no `useReportWebVitals` or custom metric reporting.                                                                                                          | No                                      |
-| Storefront health check | No `/api/health` or `/status` route. Eve exposes `/eve/v1/health` only when the agent is enabled.                                                                                         | No                                      |
-| Agent telemetry         | When the Vercel project has Agent Runs and trace sampling enabled, Eve records sessions, model calls and tool calls there. The app emits no custom OpenTelemetry or Agent Runs telemetry. | Platform only, and only when Eve is on  |
+| Signal                  | Current state                                                                                                                                                                                            | Always on                                                   |
+| ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------- |
+| Shopify API errors      | GraphQL partial errors are warned; Storefront failures throw with `{ errors, operation }`.                                                                                                               | Yes                                                         |
+| Shopify API timings     | Storefront, Customer Account and MCP transports log `durationMs` and `operation`.                                                                                                                        | No — only when `DEBUG_SHOPIFY=1`/`true`                     |
+| Application exceptions  | Uncaught server errors reach the platform log; client errors are not reported anywhere.                                                                                                                  | Server: platform only. Client: no.                          |
+| Error boundaries        | Root, account and global boundaries render a retry surface. They do not log or report the error.                                                                                                         | UI yes, reporting no                                        |
+| Request correlation     | None. Shopify request IDs are deliberately blanked; no request ID is generated or propagated.                                                                                                            | No                                                          |
+| Webhook deliveries      | Invalid signatures and payload parse failures are logged. Successful deliveries and invalidations are not.                                                                                               | Failures only                                               |
+| Cache invalidation      | `revalidateTag` calls and results are not logged.                                                                                                                                                        | No                                                          |
+| Product analytics       | GA4/GTM tag when configured by env, plus bus-mapped ecommerce events (view/add/remove/cart/search/checkout-start); Vercel Analytics, Speed Insights and Shopify analytics are opt-in and off by default. | Only GA4/GTM when env vars are set and consent is Allow All |
+| RUM / Web Vitals        | Speed Insights when enabled; no `useReportWebVitals` or custom metric reporting.                                                                                                                         | No                                                          |
+| Storefront health check | No `/api/health` or `/status` route. Eve exposes `/eve/v1/health` only when the agent is enabled.                                                                                                        | No                                                          |
+| Agent telemetry         | When the Vercel project has Agent Runs and trace sampling enabled, Eve records sessions, model calls and tool calls there. The app emits no custom OpenTelemetry or Agent Runs telemetry.                | Platform only, and only when Eve is on                      |
 
 ## Logging
 
@@ -62,17 +62,31 @@ fallbacks, and the `503` returned when `app/api/agent/session` cannot prepare a 
 
 - GA4 loads when `NEXT_PUBLIC_GA_MEASUREMENT_ID` is set and the visitor chooses Allow All in the
   cookie bar. GTM loads on the same consent and takes precedence, because the GA4 page view is
-  expected to come from the container. No tag renders while consent is absent or essential-only.
+  expected to come from the container. No tag renders while consent is absent or essential-only,
+  and there are no Consent Mode cookieless pings, so GA4 only ever sees consenting visitors.
+- Page views: the tag config (or the GTM container) covers the landing page and
+  `GaPageviewAnnouncer` in `components/analytics/consent-gate.tsx` sends `page_view` on each
+  client-side navigation after consent. Pages seen before consent are never sent retroactively.
 - Vercel Analytics and Speed Insights are wired in `components/analytics/index.tsx` but default to
   `false` in `lib/config/index.ts`.
-- Shopify analytics, consent and WebMCP are opt-in through `shopConfig.analytics.shopify` and
-  `shopConfig.shopify.webmcp`. When enabled, `components/analytics/shopify-client.tsx` mounts
-  `ShopifyScripts` and the Hydrogen analytics bus.
+- `ShopifyScripts` mounts when Shopify analytics or WebMCP is enabled in `shopConfig`, or when a
+  GA/GTM env var is set (`isShopifyScriptsEnabled` in `lib/config/index.ts`); otherwise the
+  standalone standard-actions script renders instead. Consent runs in `custom-banner` mode:
+  `syncShopifyConsent` in `lib/analytics/client.ts` waits for the visitor's cookie-banner choice
+  and mirrors it to Shopify's Customer Privacy API, so the template banner stays the only visible
+  banner and the bus releases events only while that choice allows analytics.
 - `components/analytics/trackers.tsx` publishes `PAGE_VIEWED`, `PRODUCT_VIEWED`, `COLLECTION_VIEWED`,
-  `SEARCH_VIEWED` and `CART_VIEWED`. The tracker components mount regardless of the Shopify script
-  flags, but they no-op until `ShopifyScripts` has mounted the Hydrogen analytics bus. No custom
-  Vercel events, GTM `dataLayer` pushes or server-side conversion events are implemented.
-- `lib/analytics/client.ts` exposes `addAnalyticsDestination()`, but no destination is registered.
+  `SEARCH_VIEWED` and `CART_VIEWED`, and `useCartAnalytics` publishes confirmed cart changes. They
+  no-op until `ShopifyScripts` has mounted the Hydrogen analytics bus. The `ga4` destination
+  registered by `registerGaDestination` maps bus events to GA4 `view_item`, `view_item_list`
+  (collection name and ID only — the payload carries no items), `search`, `view_cart`,
+  `add_to_cart` and `remove_from_cart`; with GTM configured the same events are pushed to the
+  `dataLayer` as `{ event, ecommerce }` objects for the container's GA4 tags. `begin_checkout`
+  fires from the checkout button in `components/cart/summary.tsx`. Item IDs are variant IDs with
+  the `gid://shopify/...` prefix stripped, consistent across view, cart and checkout events.
+- `purchase` is not fired by the storefront: checkout is hosted by Shopify, so purchase
+  measurement belongs to the Shopify checkout and the Google & YouTube channel app. No custom
+  Vercel events or server-side conversion events are implemented.
 
 ## Webhooks and cache invalidation
 

@@ -13,8 +13,8 @@ export const shopConfig = {
   analytics: {
     shopify: {
       consent: {
-        isEnabled: false,
-        mode: "default-banner",
+        isEnabled: true,
+        mode: "custom-banner",
       },
       isEnabled: false,
     },
@@ -78,7 +78,11 @@ export const shopConfig = {
   },
 } satisfies ShopConfig;
 
+export const isGoogleAnalyticsEnabled = Boolean(
+  process.env.NEXT_PUBLIC_GTM_ID || process.env.NEXT_PUBLIC_GA_MEASUREMENT_ID,
+);
+
 export const isShopifyScriptsEnabled =
   shopConfig.analytics.shopify.isEnabled ||
-  shopConfig.analytics.shopify.consent.isEnabled ||
+  isGoogleAnalyticsEnabled ||
   shopConfig.shopify.webmcp.isEnabled;
