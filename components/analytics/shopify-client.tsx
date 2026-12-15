@@ -36,7 +36,7 @@ function ConfirmedCartAnalytics() {
 
 // The tracker diffs against its initial snapshot; subscribing before the seeded cart arrives reports its lines as additions.
 function CartAnalyticsTracker() {
-  const cartReady = useCart((state) => !state.loading && Boolean(state.data?.id));
+  const cartReady = useCart((state) => !state.loading);
   return cartReady ? <ConfirmedCartAnalytics /> : null;
 }
 

@@ -82,8 +82,9 @@ fallbacks, and the `503` returned when `app/api/agent/session` cannot prepare a 
   bus can still replay views buffered before consent once the visitor allows analytics. The `ga4` destination
   registered by `registerGaDestination` maps bus events to GA4 `view_item`, `view_item_list`
   (collection name and ID only — the payload carries no items), `search`, `view_cart`,
-  `add_to_cart` and `remove_from_cart`; with GTM configured the same events are pushed to the
-  `dataLayer` as `{ event, ecommerce }` objects for the container's GA4 tags. `begin_checkout`
+  `add_to_cart` and `remove_from_cart`; with GTM configured, ecommerce events are pushed to the
+  `dataLayer` as `{ event, ecommerce }` objects and search/list events are pushed as
+  `{ event, ...params }` for the container's GA4 tags. `begin_checkout`
   fires from the checkout button in `components/cart/summary.tsx`. Item IDs are variant IDs with
   the `gid://shopify/...` prefix stripped, consistent across view, cart and checkout events.
 - `purchase` is not fired by the storefront: checkout is hosted by Shopify, so purchase

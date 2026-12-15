@@ -64,7 +64,7 @@ export function gaCartParams(cart: AnalyticsCart | null): GaCartParams {
 function linePrice(line: AnalyticsCartLine): { amount: string; currencyCode?: string } | undefined {
   const lineCost = (line as unknown as { cost?: { amountPerQuantity?: MoneyV2 } }).cost
     ?.amountPerQuantity;
-  return line.merchandise.price ?? lineCost;
+  return lineCost ?? line.merchandise.price;
 }
 
 export function gaItemFromCartLine(line: AnalyticsCartLine, quantity: number): GaItem {
