@@ -7,6 +7,7 @@ import { type ReactNode, useEffect, useSyncExternalStore } from "react";
 
 import { PageViewedTracker } from "@/components/analytics/trackers";
 import { registerGaDestination, syncShopifyConsent } from "@/lib/analytics/client";
+import { useCart } from "@/lib/cart/client";
 import { shopConfig } from "@/lib/config";
 import { SHOPIFY_ROUTE_TEMPLATES } from "@/lib/shopify/routing";
 
@@ -28,9 +29,15 @@ function AnalyticsReady({ children }: { children: ReactNode }) {
   return isHydrated ? children : null;
 }
 
-function CartAnalyticsTracker() {
+function ConfirmedCartAnalytics() {
   useCartAnalytics();
   return null;
+}
+
+// The tracker diffs against its initial snapshot; subscribing before the seeded cart arrives reports its lines as additions.
+function CartAnalyticsTracker() {
+  const cartReady = useCart((state) => !state.loading && Boolean(state.data?.id));
+  return cartReady ? <ConfirmedCartAnalytics /> : null;
 }
 
 function GaDestinationRegistrar() {

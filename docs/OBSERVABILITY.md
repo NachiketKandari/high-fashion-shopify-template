@@ -77,7 +77,9 @@ fallbacks, and the `503` returned when `app/api/agent/session` cannot prepare a 
   banner and the bus releases events only while that choice allows analytics.
 - `components/analytics/trackers.tsx` publishes `PAGE_VIEWED`, `PRODUCT_VIEWED`, `COLLECTION_VIEWED`,
   `SEARCH_VIEWED` and `CART_VIEWED`, and `useCartAnalytics` publishes confirmed cart changes. They
-  no-op until `ShopifyScripts` has mounted the Hydrogen analytics bus. The `ga4` destination
+  no-op until `ShopifyScripts` has mounted the Hydrogen analytics bus. The cart tracker mounts only
+  once the seeded cart has loaded, so a returning cart is never reported as a fresh addition; the
+  bus can still replay views buffered before consent once the visitor allows analytics. The `ga4` destination
   registered by `registerGaDestination` maps bus events to GA4 `view_item`, `view_item_list`
   (collection name and ID only — the payload carries no items), `search`, `view_cart`,
   `add_to_cart` and `remove_from_cart`; with GTM configured the same events are pushed to the
