@@ -1,15 +1,18 @@
 "use client";
 
-import type { ShopifyScriptsI18n, ShopifyScriptsShop } from "@shopify/hydrogen";
+import type { ConsentConfig, ShopifyScriptsI18n, ShopifyScriptsShop } from "@shopify/hydrogen";
 import { ShopifyScripts, useCartAnalytics } from "@shopify/hydrogen/react";
 import { useRouter } from "next/navigation";
-import { type ReactNode, useSyncExternalStore } from "react";
+import { type ReactNode, useEffect, useSyncExternalStore } from "react";
 
 import { PageViewedTracker } from "@/components/analytics/trackers";
+import { registerGaDestination, syncShopifyConsent } from "@/lib/analytics/client";
+import { useCart } from "@/lib/cart/client";
 import { shopConfig } from "@/lib/config";
 import { SHOPIFY_ROUTE_TEMPLATES } from "@/lib/shopify/routing";
 
 interface ShopifyScriptsTrackerProps {
+  gaEnabled?: boolean;
   i18n: ShopifyScriptsI18n;
   shop: ShopifyScriptsShop;
 }
@@ -26,13 +29,30 @@ function AnalyticsReady({ children }: { children: ReactNode }) {
   return isHydrated ? children : null;
 }
 
-function CartAnalyticsTracker() {
+function ConfirmedCartAnalytics() {
   useCartAnalytics();
   return null;
 }
 
-export function ShopifyScriptsTracker({ i18n, shop }: ShopifyScriptsTrackerProps) {
+// The tracker diffs against its initial snapshot; subscribing before the seeded cart arrives reports its lines as additions.
+function CartAnalyticsTracker() {
+  const cartReady = useCart((state) => !state.loading);
+  return cartReady ? <ConfirmedCartAnalytics /> : null;
+}
+
+function GaDestinationRegistrar() {
+  useEffect(() => registerGaDestination(), []);
+  return null;
+}
+
+export function ShopifyScriptsTracker({ gaEnabled, i18n, shop }: ShopifyScriptsTrackerProps) {
   const router = useRouter();
+  const { consent: consentConfig } = shopConfig.analytics.shopify;
+  const consent: ConsentConfig = consentConfig.isEnabled
+    ? consentConfig.mode === "custom-banner"
+      ? { mode: "custom-banner", setup: syncShopifyConsent }
+      : { mode: consentConfig.mode }
+    : { mode: "no-banner" };
 
   return (
     <>
@@ -44,7 +64,7 @@ export function ShopifyScriptsTracker({ i18n, shop }: ShopifyScriptsTrackerProps
       </script>
       <ShopifyScripts
         analytics={{ channel: "headless" }}
-        consent={{ mode: shopConfig.analytics.shopify.consent.mode }}
+        consent={consent}
         i18n={i18n}
         navigate={(url) => router.push(url)}
         routes={SHOPIFY_ROUTE_TEMPLATES}
@@ -55,6 +75,7 @@ export function ShopifyScriptsTracker({ i18n, shop }: ShopifyScriptsTrackerProps
       <AnalyticsReady>
         <PageViewedTracker />
         <CartAnalyticsTracker />
+        {gaEnabled ? <GaDestinationRegistrar /> : null}
       </AnalyticsReady>
     </>
   );

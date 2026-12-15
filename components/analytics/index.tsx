@@ -21,7 +21,13 @@ export function AnalyticsComponents() {
   return (
     <>
       <ConsentAwareAnalytics gaMeasurementId={gaMeasurementId} gtmId={gtmId} />
-      {isShopifyScriptsEnabled && <ShopifyScriptsTracker i18n={i18n} shop={shop} />}
+      {isShopifyScriptsEnabled && (
+        <ShopifyScriptsTracker
+          gaEnabled={Boolean(gtmId || gaMeasurementId)}
+          i18n={i18n}
+          shop={shop}
+        />
+      )}
     </>
   );
 }
