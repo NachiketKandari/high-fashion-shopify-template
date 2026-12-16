@@ -280,7 +280,8 @@ Prices are `Money`, media are `Image`, pagination is `PageInfo`. Cross-domain pr
   the customer session so new carts carry buyer identity and checkout URLs can include
   `logged_in=true`.
 - `proxy.ts` serves `/api/cart`. The cart cookie is Hydrogen's `cart` cookie (14 days,
-  `SameSite=Lax`, no `HttpOnly` or `Secure`).
+  `SameSite=Lax`, `Secure` on HTTPS, no `HttpOnly` so Shopify's standard-actions script can
+  read it).
 - `lib/cart/client.ts` exposes `CartProvider`, `useCart`, `useCartActions`, `useCartForm`,
   `useSuspenseCart` and `useCheckout`.
 - `seedCartData` is repository code in `lib/cart/server.ts`. It is React `cache()`, called
