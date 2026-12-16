@@ -221,7 +221,7 @@ function isTrustedForwardedOrigin(origin: string, requestOrigin: string): boolea
   try {
     const forwarded = new URL(origin);
     if (forwarded.origin === new URL(shopConfig.site.url).origin) return true;
-    return LOCAL_ORIGIN_HOSTS.has(forwarded.hostname);
+    return process.env.NODE_ENV !== "production" && LOCAL_ORIGIN_HOSTS.has(forwarded.hostname);
   } catch {
     return false;
   }

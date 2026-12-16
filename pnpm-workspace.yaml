@@ -1,3 +1,4 @@
+# Exact vulnerable pins only; remove an override once its parent resolves a patched release.
 overrides:
   cross-spawn@7.0.6: 7.1.2
   postcss-selector-parser@6.0.10: 6.1.6
