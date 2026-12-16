@@ -28,7 +28,7 @@ import type {
   ShopifyOrderTransaction,
   ShopifyStoreCreditAccount,
 } from "@/lib/shopify/transforms/customer/types";
-import { transformImage } from "@/lib/shopify/transforms/product";
+import { safeExternalUrl, transformImage } from "@/lib/shopify/transforms/product";
 import { transformReturnSummary } from "@/lib/shopify/transforms/returns";
 
 function transformMoney(money: ShopifyMoney): Money {
@@ -80,7 +80,7 @@ export function transformOrderSummary(order: ShopifyOrderSummary): CustomerOrder
       name: entry.name,
       status: entry.status,
     })),
-    statusPageUrl: order.statusPageUrl,
+    statusPageUrl: safeExternalUrl(order.statusPageUrl),
     totalPrice: transformMoney(order.totalPrice),
     totalRefunded: transformMoney(order.totalRefunded),
   };
@@ -118,7 +118,7 @@ function transformFulfillment(fulfillment: ShopifyFulfillment): OrderFulfillment
     tracking: fulfillment.trackingInformation.map((tracking) => ({
       carrier: tracking.company ?? null,
       number: tracking.number ?? null,
-      url: tracking.url ?? null,
+      url: safeExternalUrl(tracking.url),
     })),
   };
 }

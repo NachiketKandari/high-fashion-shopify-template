@@ -44,6 +44,12 @@ function assertRequiredEnv(phase: string) {
       );
     }
   }
+
+  if (shopConfig.agent.isEnabled && !shopConfig.botid.isEnabled) {
+    throw new Error(
+      "Enabled agent requires BotID: set botid.isEnabled in lib/config/index.ts and configure deployment rate limits before enabling the agent.",
+    );
+  }
 }
 
 async function resolveConfig(config: NextConfigInput, phase: string, context: NextConfigContext) {

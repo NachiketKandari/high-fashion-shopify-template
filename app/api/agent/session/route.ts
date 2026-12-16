@@ -1,6 +1,10 @@
 import { createCartCookie } from "@shopify/hydrogen";
 
-import { createCustomerRequestContext, createCustomerSessionManager } from "@/lib/auth/request";
+import {
+  createCustomerRequestContext,
+  createCustomerSessionManager,
+  getCustomerRequestOrigin,
+} from "@/lib/auth/request";
 import { createEmptyCart, getCartById, getCartIdFromCookie } from "@/lib/cart/server";
 import { shopConfig } from "@/lib/config";
 
@@ -24,7 +28,8 @@ export async function POST(request: Request) {
       headers: { "Cache-Control": "private, no-store" },
       status: 204,
     });
-    response.headers.append("Set-Cookie", createCartCookie(cartId));
+    const secure = new URL(getCustomerRequestOrigin(request)).protocol === "https:";
+    response.headers.append("Set-Cookie", `${createCartCookie(cartId)}${secure ? "; Secure" : ""}`);
   } catch {
     response = Response.json(
       { error: "Could not prepare your cart. Please try again." },

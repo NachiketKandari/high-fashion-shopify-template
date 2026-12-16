@@ -126,7 +126,7 @@ export interface CustomerOrderSummary {
   processedAt: string;
   requestedEdits: OrderRequestedEdit[];
   returns: CustomerOrderReturn[];
-  statusPageUrl: string;
+  statusPageUrl: string | null;
   totalPrice: Money;
   totalRefunded: Money;
 }

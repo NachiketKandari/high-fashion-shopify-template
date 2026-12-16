@@ -201,17 +201,40 @@ export function getHydrogenCustomerSession() {
   return shopifyCustomerSession;
 }
 
-export function getCustomerRequestOrigin(request: Request): string {
-  const requestUrl = new URL(request.url);
+const LOCAL_ORIGIN_HOSTS = new Set(["localhost", "127.0.0.1", "::1", "[::1]"]);
+
+function parseForwardedOrigin(request: Request): string | null {
   const host =
     request.headers.get("x-forwarded-host")?.split(",")[0]?.trim() ||
-    request.headers.get("host") ||
-    requestUrl.host;
-  const protocol =
-    request.headers.get("x-forwarded-proto")?.split(",")[0]?.trim() ||
-    requestUrl.protocol.slice(0, -1);
+    request.headers.get("host")?.split(",")[0]?.trim();
+  const protocol = request.headers.get("x-forwarded-proto")?.split(",")[0]?.trim().toLowerCase();
+  if (!host || (protocol !== "https" && protocol !== "http")) return null;
+  try {
+    return new URL(`${protocol}://${host}`).origin;
+  } catch {
+    return null;
+  }
+}
 
-  return new URL(`${protocol}://${host}`).origin;
+function isTrustedForwardedOrigin(origin: string, requestOrigin: string): boolean {
+  if (origin === requestOrigin) return true;
+  try {
+    const forwarded = new URL(origin);
+    if (forwarded.origin === new URL(shopConfig.site.url).origin) return true;
+    return process.env.NODE_ENV !== "production" && LOCAL_ORIGIN_HOSTS.has(forwarded.hostname);
+  } catch {
+    return false;
+  }
+}
+
+// Forwarded host/proto headers are only honored when they match the request URL, the
+// configured storefront origin, or a local development host; otherwise the request URL wins.
+export function getCustomerRequestOrigin(request: Request): string {
+  const requestOrigin = new URL(request.url).origin;
+  const forwardedOrigin = parseForwardedOrigin(request);
+  return forwardedOrigin && isTrustedForwardedOrigin(forwardedOrigin, requestOrigin)
+    ? forwardedOrigin
+    : requestOrigin;
 }
 
 export function createCustomerSessionManager(request: Request): WritableCustomerSessionManager {

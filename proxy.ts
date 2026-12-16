@@ -42,6 +42,7 @@ const AUTH_PATHS = new Set<string>([
 
 export async function proxy(request: NextRequest): Promise<Response> {
   const pathname = request.nextUrl.pathname;
+  const isHttpsRequest = new URL(getCustomerRequestOrigin(request)).protocol === "https:";
   const requestContext = createCustomerRequestContext(request);
   const isAuthPath = shopConfig.auth.isEnabled && AUTH_PATHS.has(pathname);
   const customerSession =
@@ -76,12 +77,13 @@ export async function proxy(request: NextRequest): Promise<Response> {
         {
           headers: {
             "cache-control": "private, no-store, max-age=0, must-revalidate",
-            "set-cookie": EXPIRED_CART_COOKIE,
+            "set-cookie": expiredCartCookie(isHttpsRequest),
           },
         },
       );
     }
-    if (expireCart) shopifyRoute.headers.append("set-cookie", EXPIRED_CART_COOKIE);
+    secureCartCookie(shopifyRoute.headers, isHttpsRequest);
+    if (expireCart) shopifyRoute.headers.append("set-cookie", expiredCartCookie(isHttpsRequest));
     return shopifyRoute;
   }
   if (isRefinedCollectionPath(pathname)) return new Response("Not Found", { status: 404 });
@@ -98,12 +100,30 @@ export async function proxy(request: NextRequest): Promise<Response> {
     : NextResponse.next({
         request: { headers: forwardCustomerRefreshAttempt(request.nextUrl, headers) },
       });
-  if (expireCart) response.headers.append("set-cookie", EXPIRED_CART_COOKIE);
+  if (expireCart) response.headers.append("set-cookie", expiredCartCookie(isHttpsRequest));
   requestContext.applyResponseHeaders(response.headers);
+  secureCartCookie(response.headers, isHttpsRequest);
   return response;
 }
 
-const EXPIRED_CART_COOKIE = "cart=; Path=/; SameSite=Lax; Max-Age=0";
+function expiredCartCookie(isSecure: boolean): string {
+  return `cart=; Path=/; SameSite=Lax; Max-Age=0${isSecure ? "; Secure" : ""}`;
+}
+
+// Hydrogen intentionally leaves its cart cookie readable by Shopify's standard-actions script;
+// Secure still keeps the token off plaintext transport without adding HttpOnly.
+function secureCartCookie(headers: Headers, isSecure: boolean): void {
+  if (!isSecure) return;
+  const cookies = headers.getSetCookie();
+  if (!cookies.some((cookie) => /^cart=/i.test(cookie))) return;
+  headers.delete("set-cookie");
+  for (const cookie of cookies) {
+    headers.append(
+      "set-cookie",
+      /^cart=/i.test(cookie) && !/;\s*Secure\b/i.test(cookie) ? `${cookie}; Secure` : cookie,
+    );
+  }
+}
 
 // Returns true only when every current line was bought; lines added after the snapshot stay in the cart.
 async function reconcilePaidCart(

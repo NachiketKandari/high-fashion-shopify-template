@@ -64,9 +64,12 @@ fallbacks, and the `503` returned when `app/api/agent/session` cannot prepare a 
   cookie bar. GTM loads on the same consent and takes precedence, because the GA4 page view is
   expected to come from the container. No tag renders while consent is absent or essential-only,
   and there are no Consent Mode cookieless pings, so GA4 only ever sees consenting visitors.
-- Page views: the tag config (or the GTM container) covers the landing page and
-  `GaPageviewAnnouncer` in `components/analytics/consent-gate.tsx` sends `page_view` on each
-  client-side navigation after consent. Pages seen before consent are never sent retroactively.
+- Page views: direct GA4 disables the tag's automatic page view, and `GaPageviewAnnouncer` in
+  `components/analytics/consent-gate.tsx` sends sanitized public paths after consent. Query
+  strings, hashes, and private routes (`/account`, `/login`, `/returns`, `/track`, `/checkout`,
+  `/api`) are excluded. With GTM, the container owns the first page view, so its GA4 tag and
+  history triggers must likewise exclude private routes; subsequent page views use the same
+  sanitized announcer.
 - Vercel Analytics and Speed Insights are wired in `components/analytics/index.tsx` but default to
   `false` in `lib/config/index.ts`.
 - `ShopifyScripts` mounts when Shopify analytics or WebMCP is enabled in `shopConfig`, or when a
@@ -77,16 +80,21 @@ fallbacks, and the `503` returned when `app/api/agent/session` cannot prepare a 
   banner and the bus releases events only while that choice allows analytics.
 - `components/analytics/trackers.tsx` publishes `PAGE_VIEWED`, `PRODUCT_VIEWED`, `COLLECTION_VIEWED`,
   `SEARCH_VIEWED` and `CART_VIEWED`, and `useCartAnalytics` publishes confirmed cart changes. They
-  no-op until `ShopifyScripts` has mounted the Hydrogen analytics bus. The cart tracker mounts only
-  once the seeded cart has loaded, so a returning cart is never reported as a fresh addition; the
-  bus can still replay views buffered before consent once the visitor allows analytics. The `ga4` destination
-  registered by `registerGaDestination` maps bus events to GA4 `view_item`, `view_item_list`
+  publish only after the visitor chooses Allow All, so no pre-consent views are buffered for
+  replay; a public page already open when consent is granted can then be reported once. The cart
+  tracker also mounts only once the seeded cart has loaded, so a returning cart is never reported
+  as a fresh addition, and page-view URLs are sanitized to public paths without queries. The
+  `ga4` destination registers only after consent (with validated GA/GTM IDs) via
+  `registerGaDestination` and maps bus events to GA4 `view_item`, `view_item_list`
   (collection name and ID only — the payload carries no items), `search`, `view_cart`,
   `add_to_cart` and `remove_from_cart`; with GTM configured, ecommerce events are pushed to the
   `dataLayer` as `{ event, ecommerce }` objects and search/list events are pushed as
-  `{ event, ...params }` for the container's GA4 tags. `begin_checkout`
+  `{ event, ...params }` for the container's GA4 tags. Search terms are capped and exit URLs,
+  email addresses, and phone-like numbers are redacted before they reach GA4. `begin_checkout`
   fires from the checkout button in `components/cart/summary.tsx`. Item IDs are variant IDs with
   the `gid://shopify/...` prefix stripped, consistent across view, cart and checkout events.
+- Trending search terms are recorded only when the consent cookie is `all`; predictive search
+  itself is functional catalogue search and still runs before a consent choice.
 - `purchase` is not fired by the storefront: checkout is hosted by Shopify, so purchase
   measurement belongs to the Shopify checkout and the Google & YouTube channel app. No custom
   Vercel events or server-side conversion events are implemented.

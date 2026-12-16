@@ -19,13 +19,14 @@ const LOAD_VARIANTS_INPUT = z.strictObject({ productId: PRODUCT_ID });
 const CHECKOUT_DOMAIN = process.env.SHOPIFY_CHECKOUT_DOMAIN;
 
 function withCheckoutDomain(checkoutUrl: string | null): string | null {
-  if (!checkoutUrl || !CHECKOUT_DOMAIN) return checkoutUrl;
+  if (!checkoutUrl) return null;
   try {
     const url = new URL(checkoutUrl);
-    url.host = CHECKOUT_DOMAIN;
+    if (url.protocol !== "https:") return null;
+    if (CHECKOUT_DOMAIN) url.host = CHECKOUT_DOMAIN;
     return url.toString();
   } catch {
-    return checkoutUrl;
+    return null;
   }
 }
 

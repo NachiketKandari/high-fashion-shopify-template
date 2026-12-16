@@ -11,11 +11,11 @@ import {
 } from "@/lib/shopify/operations/products/server";
 
 const LOAD_MORE_INPUT = z.strictObject({
-  cursor: z.string().min(1),
-  search: z.string(),
+  cursor: z.string().min(1).max(4096),
+  search: z.string().max(4096),
   source: z.discriminatedUnion("type", [
-    z.strictObject({ collection: z.string().min(1), type: z.literal("collection") }),
-    z.strictObject({ query: z.string().optional(), type: z.literal("search") }),
+    z.strictObject({ collection: z.string().min(1).max(255), type: z.literal("collection") }),
+    z.strictObject({ query: z.string().max(4096).optional(), type: z.literal("search") }),
   ]) satisfies z.ZodType<BrowseSource>,
 });
 

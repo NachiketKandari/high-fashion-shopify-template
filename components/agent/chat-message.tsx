@@ -13,9 +13,35 @@ import { AgentThinking } from "./thinking";
 
 const SHOPIFY_CDN = "https://cdn.shopify.com/";
 
+// Only same-origin paths skip Streamdown's external-link confirmation. Parsing rejects
+// backslash tricks such as `/\evil.com`, which URL normalization turns into `//evil.com`.
+function isSafeInternalPath(url: string): boolean {
+  if (
+    !url.startsWith("/") ||
+    url.startsWith("//") ||
+    url.includes("\\") ||
+    [...url].some((char) => {
+      const code = char.codePointAt(0);
+      return code !== undefined && (code < 32 || code === 127);
+    })
+  ) {
+    return false;
+  }
+  try {
+    const parsed = new URL(url, "https://storefront.invalid");
+    return (
+      parsed.origin === "https://storefront.invalid" &&
+      parsed.pathname.startsWith("/") &&
+      !parsed.pathname.startsWith("//")
+    );
+  } catch {
+    return false;
+  }
+}
+
 const linkSafety = {
   enabled: true,
-  onLinkCheck: (url: string) => url.startsWith("/") && !url.startsWith("//"),
+  onLinkCheck: isSafeInternalPath,
 };
 const urlTransform: UrlTransform = (url, key, node) =>
   key === "src" && !url.startsWith(SHOPIFY_CDN) ? null : defaultUrlTransform(url, key, node);

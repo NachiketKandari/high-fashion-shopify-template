@@ -34,6 +34,61 @@ export type GaSearchParams = {
   search_term: string;
 };
 
+const GA_MEASUREMENT_ID_PATTERN = /^G-[A-Z0-9]+$/;
+const GTM_ID_PATTERN = /^GTM-[A-Z0-9]+$/;
+
+export function isValidGaMeasurementId(value: string | undefined): value is string {
+  return Boolean(value && GA_MEASUREMENT_ID_PATTERN.test(value));
+}
+
+export function isValidGtmId(value: string | undefined): value is string {
+  return Boolean(value && GTM_ID_PATTERN.test(value));
+}
+
+// Private account, return, and checkout-adjacent paths never become analytics page views.
+const PRIVATE_ANALYTICS_PATHS = ["/account", "/api", "/checkout", "/login", "/returns", "/track"];
+
+export function toAnalyticsPagePath(value: string): string | null {
+  if (!value.startsWith("/") || value.includes("\\")) return null;
+  try {
+    const parsed = new URL(value, "https://storefront.invalid");
+    // Decode only for the private-route check; return the encoded pathname so an encoded
+    // `?` or `#` stays inside its segment instead of becoming real delimiters downstream.
+    const pathname = decodeURIComponent(parsed.pathname);
+    if (pathname.startsWith("//")) return null;
+    const lowerPathname = pathname.toLowerCase();
+    if (
+      PRIVATE_ANALYTICS_PATHS.some(
+        (prefix) => lowerPathname === prefix || lowerPathname.startsWith(`${prefix}/`),
+      )
+    ) {
+      return null;
+    }
+    return parsed.pathname;
+  } catch {
+    return null;
+  }
+}
+
+export function redactSearchTerm(term: string): string {
+  return term
+    .trim()
+    .replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi, "[redacted]")
+    .replace(/https?:\/\/\S+/gi, "[redacted]")
+    .replace(/\bwww\.\S+/gi, "[redacted]")
+    .replace(
+      /\b(?:token|secret|password|passwd|pwd|api[_-]?key|access[_-]?key)\s*=\s*\S+/gi,
+      "[redacted]",
+    )
+    .replace(/\S+\?\S*/g, "[redacted]")
+    .replace(
+      /\b[a-z0-9-]+(?:\.[a-z0-9-]+)*\.(?:com|in|io|net|org|co|shop|store|ai|dev)(?:\/\S*)?/gi,
+      "[redacted]",
+    )
+    .replace(/\+?\d[\d\s().-]{6,}\d/g, "[redacted]")
+    .slice(0, 100);
+}
+
 function parseAmount(amount: string): number {
   const value = Number.parseFloat(amount);
   return Number.isFinite(value) ? value : 0;
@@ -129,7 +184,7 @@ export function gaProductRemovedParams(payload: CartLineUpdatePayload): GaCartPa
 }
 
 export function gaSearchParams(payload: SearchViewPayload): GaSearchParams {
-  return { search_term: payload.searchTerm };
+  return { search_term: redactSearchTerm(payload.searchTerm) };
 }
 
 export function gaViewItemParams(payload: ProductViewPayload): GaCartParams {

@@ -1,13 +1,18 @@
 import type { ShopifyScriptsI18n, ShopifyScriptsShop } from "@shopify/hydrogen";
 
+import { isValidGaMeasurementId, isValidGtmId } from "@/lib/analytics";
 import { isShopifyScriptsEnabled, shopConfig } from "@/lib/config";
 
 import { ConsentAwareAnalytics } from "./consent-gate";
 import { ShopifyScriptsTracker } from "./shopify-client";
 
 export function AnalyticsComponents() {
-  const gtmId = process.env.NEXT_PUBLIC_GTM_ID;
-  const gaMeasurementId = process.env.NEXT_PUBLIC_GA_MEASUREMENT_ID;
+  const gtmId = isValidGtmId(process.env.NEXT_PUBLIC_GTM_ID)
+    ? process.env.NEXT_PUBLIC_GTM_ID
+    : undefined;
+  const gaMeasurementId = isValidGaMeasurementId(process.env.NEXT_PUBLIC_GA_MEASUREMENT_ID)
+    ? process.env.NEXT_PUBLIC_GA_MEASUREMENT_ID
+    : undefined;
   const i18n: ShopifyScriptsI18n = {
     country: shopConfig.localization.country,
     language: shopConfig.localization.language,
