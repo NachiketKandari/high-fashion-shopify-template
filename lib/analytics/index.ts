@@ -52,11 +52,12 @@ export function toAnalyticsPagePath(value: string): string | null {
   if (!value.startsWith("/") || value.includes("\\")) return null;
   try {
     const parsed = new URL(value, "https://storefront.invalid");
-    const pathname = parsed.pathname;
+    const pathname = decodeURIComponent(parsed.pathname);
     if (pathname.startsWith("//")) return null;
+    const lowerPathname = pathname.toLowerCase();
     if (
       PRIVATE_ANALYTICS_PATHS.some(
-        (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`),
+        (prefix) => lowerPathname === prefix || lowerPathname.startsWith(`${prefix}/`),
       )
     ) {
       return null;
@@ -67,13 +68,13 @@ export function toAnalyticsPagePath(value: string): string | null {
   }
 }
 
-function redactSearchTerm(term: string): string {
+export function redactSearchTerm(term: string): string {
   return term
     .trim()
-    .slice(0, 100)
     .replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi, "[redacted]")
     .replace(/https?:\/\/\S+/gi, "[redacted]")
-    .replace(/\+?\d[\d\s().-]{6,}\d/g, "[redacted]");
+    .replace(/\+?\d[\d\s().-]{6,}\d/g, "[redacted]")
+    .slice(0, 100);
 }
 
 function parseAmount(amount: string): number {

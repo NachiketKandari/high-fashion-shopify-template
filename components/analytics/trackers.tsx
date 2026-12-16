@@ -5,7 +5,7 @@ import type { MoneyV2 } from "@shopify/hydrogen/storefront-api-types";
 import { usePathname } from "next/navigation";
 import { use, useEffect, useRef, useSyncExternalStore } from "react";
 
-import { isAnalyticsCart, toAnalyticsPagePath } from "@/lib/analytics";
+import { isAnalyticsCart, redactSearchTerm, toAnalyticsPagePath } from "@/lib/analytics";
 import { AnalyticsEvent, getAnalytics } from "@/lib/analytics/client";
 import { useCart } from "@/lib/cart/client";
 import { CONSENT_EVENT, readConsent } from "@/lib/consent";
@@ -111,11 +111,12 @@ export function ProductViewedTracker({
 
 export function SearchViewedTracker({ searchTerm }: { searchTerm: string }) {
   const hasConsent = useHasAnalyticsConsent();
+  const redactedTerm = redactSearchTerm(searchTerm);
   const trackedRef = useRef<string | null>(null);
   useEffect(() => {
-    if (!hasConsent || !searchTerm || trackedRef.current === searchTerm) return;
-    trackedRef.current = searchTerm;
-    getAnalytics()?.publish(AnalyticsEvent.SEARCH_VIEWED, { searchTerm });
-  }, [hasConsent, searchTerm]);
+    if (!hasConsent || !redactedTerm || trackedRef.current === redactedTerm) return;
+    trackedRef.current = redactedTerm;
+    getAnalytics()?.publish(AnalyticsEvent.SEARCH_VIEWED, { searchTerm: redactedTerm });
+  }, [hasConsent, redactedTerm]);
   return null;
 }

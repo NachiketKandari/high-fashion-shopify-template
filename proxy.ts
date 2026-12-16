@@ -42,7 +42,7 @@ const AUTH_PATHS = new Set<string>([
 
 export async function proxy(request: NextRequest): Promise<Response> {
   const pathname = request.nextUrl.pathname;
-  const isHttpsRequest = request.nextUrl.protocol === "https:";
+  const isHttpsRequest = new URL(getCustomerRequestOrigin(request)).protocol === "https:";
   const requestContext = createCustomerRequestContext(request);
   const isAuthPath = shopConfig.auth.isEnabled && AUTH_PATHS.has(pathname);
   const customerSession =
