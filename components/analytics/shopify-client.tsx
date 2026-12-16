@@ -5,7 +5,7 @@ import { ShopifyScripts, useCartAnalytics } from "@shopify/hydrogen/react";
 import { useRouter } from "next/navigation";
 import { type ReactNode, useEffect, useSyncExternalStore } from "react";
 
-import { PageViewedTracker } from "@/components/analytics/trackers";
+import { PageViewedTracker, useHasAnalyticsConsent } from "@/components/analytics/trackers";
 import { registerGaDestination, syncShopifyConsent } from "@/lib/analytics/client";
 import { useCart } from "@/lib/cart/client";
 import { shopConfig } from "@/lib/config";
@@ -36,12 +36,17 @@ function ConfirmedCartAnalytics() {
 
 // The tracker diffs against its initial snapshot; subscribing before the seeded cart arrives reports its lines as additions.
 function CartAnalyticsTracker() {
+  const hasConsent = useHasAnalyticsConsent();
   const cartReady = useCart((state) => !state.loading);
-  return cartReady ? <ConfirmedCartAnalytics /> : null;
+  return hasConsent && cartReady ? <ConfirmedCartAnalytics /> : null;
 }
 
 function GaDestinationRegistrar() {
-  useEffect(() => registerGaDestination(), []);
+  const hasConsent = useHasAnalyticsConsent();
+  useEffect(() => {
+    if (!hasConsent) return;
+    return registerGaDestination();
+  }, [hasConsent]);
   return null;
 }
 

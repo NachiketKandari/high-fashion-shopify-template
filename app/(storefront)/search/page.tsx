@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { headers } from "next/headers";
 import { after } from "next/server";
 import { Suspense } from "react";
 
@@ -16,6 +17,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { colorCardKey, PRODUCTS_PER_PAGE, toColorCards } from "@/lib/collections";
 import { readBrowseState } from "@/lib/collections/server";
 import type { BrowseResults, BrowseState } from "@/lib/collections/types";
+import { readConsentFromCookieHeader } from "@/lib/consent";
 import { fetchClosestSearchResults, fetchSearchResults } from "@/lib/search/server";
 import { getTrendingSearchTerms, recordSearchTerm } from "@/lib/search/trending/server";
 import { buildAlternates, buildOpenGraph } from "@/lib/seo";
@@ -92,7 +94,9 @@ async function SearchExperience({
   statePromise: Promise<BrowseState>;
 }) {
   const query = (getParam(await searchParamsPromise, "q") ?? "").trim();
-  if (query) after(() => recordSearchTerm(query));
+  if (query && readConsentFromCookieHeader((await headers()).get("cookie")) === "all") {
+    after(() => recordSearchTerm(query));
+  }
   return (
     <>
       <Suspense fallback={null}>

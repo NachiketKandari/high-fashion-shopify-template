@@ -14,6 +14,8 @@ import {
   gaProductRemovedParams,
   gaSearchParams,
   gaViewItemParams,
+  isValidGaMeasurementId,
+  isValidGtmId,
 } from "@/lib/analytics";
 import { CONSENT_EVENT, readConsent } from "@/lib/consent";
 
@@ -87,8 +89,12 @@ export function syncShopifyConsent(): Promise<void> {
 
 export function pushGaEvent(name: string, params: Record<string, unknown>) {
   if (typeof window === "undefined" || readConsent() !== "all") return;
-  const gtmId = process.env.NEXT_PUBLIC_GTM_ID;
-  const gaId = process.env.NEXT_PUBLIC_GA_MEASUREMENT_ID;
+  const gtmId = isValidGtmId(process.env.NEXT_PUBLIC_GTM_ID)
+    ? process.env.NEXT_PUBLIC_GTM_ID
+    : undefined;
+  const gaId = isValidGaMeasurementId(process.env.NEXT_PUBLIC_GA_MEASUREMENT_ID)
+    ? process.env.NEXT_PUBLIC_GA_MEASUREMENT_ID
+    : undefined;
   if (!gtmId && !gaId) return;
 
   const gaWindow = window as unknown as GaWindow;
@@ -143,8 +149,11 @@ const gaDestination: StorefrontAnalyticsDestination = {
 };
 
 export function registerGaDestination(): () => void {
-  if (typeof window === "undefined") return () => {};
-  if (!process.env.NEXT_PUBLIC_GTM_ID && !process.env.NEXT_PUBLIC_GA_MEASUREMENT_ID) {
+  if (typeof window === "undefined" || readConsent() !== "all") return () => {};
+  if (
+    !isValidGtmId(process.env.NEXT_PUBLIC_GTM_ID) &&
+    !isValidGaMeasurementId(process.env.NEXT_PUBLIC_GA_MEASUREMENT_ID)
+  ) {
     return () => {};
   }
 

@@ -50,12 +50,14 @@ The locally rebuilt flows were checked in a browser at 1440 × 1000, 768 × 1024
 
 ## GA4
 
-`@next/third-parties` renders GA4 when `NEXT_PUBLIC_GA_MEASUREMENT_ID` is set and the visitor chooses
-Allow All in the cookie bar. The local environment uses `G-SQVPB589E7`. Verified in the browser
-network panel: after consent, `googletagmanager.com/gtag/js` loads
-and `google-analytics.com/g/collect` receives `en=page_view` for `/`, `/pages/about-us`,
-`/collections/all`, `/collections/*`, `/products/*`, `/cart` and `/account/wishlist`. GTM takes
-precedence when `NEXT_PUBLIC_GTM_ID` is also set, matching `components/analytics/index.tsx`.
+A validated direct GA4 tag loads when `NEXT_PUBLIC_GA_MEASUREMENT_ID` is set and the visitor
+chooses Allow All in the cookie bar; GTM loads through `@next/third-parties` on the same consent
+and takes precedence when `NEXT_PUBLIC_GTM_ID` is also set. The local environment uses
+`G-SQVPB589E7`. Page views send sanitized public paths only, so query strings and private
+account, login, return, tracking, and checkout routes are excluded. Verified in the browser
+network panel: after consent, `googletagmanager.com/gtag/js` loads and
+`google-analytics.com/g/collect` receives `en=page_view` for `/`, `/pages/about-us`,
+`/collections/all`, `/collections/*`, `/products/*`, and `/cart`.
 
 The integration is present and active, not just installed. The only production step is to set
 `NEXT_PUBLIC_GA_MEASUREMENT_ID` (or `NEXT_PUBLIC_GTM_ID`) in the Vercel project; see

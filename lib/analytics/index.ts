@@ -34,6 +34,48 @@ export type GaSearchParams = {
   search_term: string;
 };
 
+const GA_MEASUREMENT_ID_PATTERN = /^G-[A-Z0-9]+$/;
+const GTM_ID_PATTERN = /^GTM-[A-Z0-9]+$/;
+
+export function isValidGaMeasurementId(value: string | undefined): value is string {
+  return Boolean(value && GA_MEASUREMENT_ID_PATTERN.test(value));
+}
+
+export function isValidGtmId(value: string | undefined): value is string {
+  return Boolean(value && GTM_ID_PATTERN.test(value));
+}
+
+// Private account, return, and checkout-adjacent paths never become analytics page views.
+const PRIVATE_ANALYTICS_PATHS = ["/account", "/api", "/checkout", "/login", "/returns", "/track"];
+
+export function toAnalyticsPagePath(value: string): string | null {
+  if (!value.startsWith("/") || value.includes("\\")) return null;
+  try {
+    const parsed = new URL(value, "https://storefront.invalid");
+    const pathname = parsed.pathname;
+    if (pathname.startsWith("//")) return null;
+    if (
+      PRIVATE_ANALYTICS_PATHS.some(
+        (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`),
+      )
+    ) {
+      return null;
+    }
+    return pathname;
+  } catch {
+    return null;
+  }
+}
+
+function redactSearchTerm(term: string): string {
+  return term
+    .trim()
+    .slice(0, 100)
+    .replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi, "[redacted]")
+    .replace(/https?:\/\/\S+/gi, "[redacted]")
+    .replace(/\+?\d[\d\s().-]{6,}\d/g, "[redacted]");
+}
+
 function parseAmount(amount: string): number {
   const value = Number.parseFloat(amount);
   return Number.isFinite(value) ? value : 0;
@@ -129,7 +171,7 @@ export function gaProductRemovedParams(payload: CartLineUpdatePayload): GaCartPa
 }
 
 export function gaSearchParams(payload: SearchViewPayload): GaSearchParams {
-  return { search_term: payload.searchTerm };
+  return { search_term: redactSearchTerm(payload.searchTerm) };
 }
 
 export function gaViewItemParams(payload: ProductViewPayload): GaCartParams {

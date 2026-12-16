@@ -5,14 +5,24 @@ export type ConsentChoice = "all" | "essential";
 
 const MAX_AGE_SECONDS = 60 * 60 * 24 * 180;
 
-export function readConsent(): ConsentChoice | null {
-  if (typeof document === "undefined") return null;
-  const entry = document.cookie
+function consentFromCookieString(cookieString: string): ConsentChoice | null {
+  const entry = cookieString
     .split(";")
     .map((row) => row.trim())
     .find((row) => row.startsWith(`${CONSENT_COOKIE}=`));
-  const value = entry?.split("=")[1];
+  const value = entry?.slice(entry.indexOf("=") + 1);
   return value === "all" || value === "essential" ? value : null;
+}
+
+export function readConsent(): ConsentChoice | null {
+  if (typeof document === "undefined") return null;
+  return consentFromCookieString(document.cookie);
+}
+
+export function readConsentFromCookieHeader(
+  cookieHeader: string | null | undefined,
+): ConsentChoice | null {
+  return cookieHeader ? consentFromCookieString(cookieHeader) : null;
 }
 
 export function writeConsent(choice: ConsentChoice) {
