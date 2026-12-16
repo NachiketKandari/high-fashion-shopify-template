@@ -52,6 +52,8 @@ export function toAnalyticsPagePath(value: string): string | null {
   if (!value.startsWith("/") || value.includes("\\")) return null;
   try {
     const parsed = new URL(value, "https://storefront.invalid");
+    // Decode only for the private-route check; return the encoded pathname so an encoded
+    // `?` or `#` stays inside its segment instead of becoming real delimiters downstream.
     const pathname = decodeURIComponent(parsed.pathname);
     if (pathname.startsWith("//")) return null;
     const lowerPathname = pathname.toLowerCase();
@@ -62,7 +64,7 @@ export function toAnalyticsPagePath(value: string): string | null {
     ) {
       return null;
     }
-    return pathname;
+    return parsed.pathname;
   } catch {
     return null;
   }
@@ -73,6 +75,16 @@ export function redactSearchTerm(term: string): string {
     .trim()
     .replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi, "[redacted]")
     .replace(/https?:\/\/\S+/gi, "[redacted]")
+    .replace(/\bwww\.\S+/gi, "[redacted]")
+    .replace(
+      /\b(?:token|secret|password|passwd|pwd|api[_-]?key|access[_-]?key)\s*=\s*\S+/gi,
+      "[redacted]",
+    )
+    .replace(/\S+\?\S*/g, "[redacted]")
+    .replace(
+      /\b[a-z0-9-]+(?:\.[a-z0-9-]+)*\.(?:com|in|io|net|org|co|shop|store|ai|dev)(?:\/\S*)?/gi,
+      "[redacted]",
+    )
     .replace(/\+?\d[\d\s().-]{6,}\d/g, "[redacted]")
     .slice(0, 100);
 }

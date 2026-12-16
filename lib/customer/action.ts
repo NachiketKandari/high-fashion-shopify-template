@@ -48,8 +48,8 @@ const UPDATE_ADDRESS_INPUT = z.strictObject({
 
 const PROFILE_INPUT = z.strictObject({
   emailMarketing: z.boolean(),
-  firstName: z.string().max(MAX_NAME_LENGTH),
-  lastName: z.string().max(MAX_NAME_LENGTH),
+  firstName: z.string().max(MAX_FIELD_LENGTH),
+  lastName: z.string().max(MAX_FIELD_LENGTH),
 });
 
 const UPPERCASE_FIELDS = new Set<keyof CustomerAddressInput>(["countryCode", "zoneCode"]);
