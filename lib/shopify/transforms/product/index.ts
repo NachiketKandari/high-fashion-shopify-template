@@ -30,15 +30,35 @@ import type {
 const MAX_IMAGE_WIDTH = 1920;
 
 export function resizedImageUrl(url: string, width: number) {
-  if (
-    width <= MAX_IMAGE_WIDTH ||
-    !/cdn\.shopify\.com|politesocietyshop\.com\/cdn\/shop/.test(url)
-  ) {
+  let parsed: URL;
+  try {
+    parsed = new URL(url);
+  } catch {
     return url;
   }
-  const parsed = new URL(url);
+  const isShopifyCdn =
+    parsed.protocol === "https:" &&
+    (parsed.hostname === "cdn.shopify.com" ||
+      (parsed.hostname === "politesocietyshop.com" && parsed.pathname.startsWith("/cdn/shop/")));
+  if (width <= MAX_IMAGE_WIDTH || !isShopifyCdn) {
+    return url;
+  }
   parsed.searchParams.set("width", String(MAX_IMAGE_WIDTH));
   return parsed.toString();
+}
+
+// Shopify-supplied links are untrusted until they parse as credential-free HTTPS URLs.
+export function safeExternalUrl(url: string | null | undefined): string | null {
+  if (!url) return null;
+  try {
+    const parsed = new URL(url);
+    if (parsed.protocol !== "https:" || !parsed.hostname || parsed.username || parsed.password) {
+      return null;
+    }
+    return parsed.href;
+  } catch {
+    return null;
+  }
 }
 
 export function transformImage(image: ShopifyImage | null | undefined): Image | null {

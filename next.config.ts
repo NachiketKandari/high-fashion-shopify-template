@@ -15,9 +15,33 @@ const tunnelOrigins = [
 ];
 const isProduction = process.env.NODE_ENV === "production";
 
+// Script/style sources stay unrestricted here: the App Router shell, Shopify scripts, and
+// consented analytics tags need them. The directives below block framing, plugins, and
+// off-site form posts without breaking that shell.
+const contentSecurityPolicy = [
+  "base-uri 'self'",
+  "form-action 'self'",
+  "frame-ancestors 'none'",
+  "object-src 'none'",
+  ...(isProduction ? ["upgrade-insecure-requests"] : []),
+].join("; ");
+
+const securityHeaders = [
+  { key: "Content-Security-Policy", value: contentSecurityPolicy },
+  { key: "Permissions-Policy", value: "camera=(), geolocation=(), microphone=()" },
+  { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+  ...(isProduction
+    ? [{ key: "Strict-Transport-Security", value: "max-age=31536000; includeSubDomains" }]
+    : []),
+  { key: "X-Content-Type-Options", value: "nosniff" },
+  { key: "X-Frame-Options", value: "DENY" },
+];
+
 const nextConfig: NextConfig = {
   allowedDevOrigins: tunnelOrigins,
   cacheComponents: true,
+  headers: async () => [{ headers: securityHeaders, source: "/:path*" }],
+  poweredByHeader: false,
   experimental: {
     agentUpgrade: "security",
     ...(isProduction ? {} : { serverActions: { allowedOrigins: tunnelOrigins } }),

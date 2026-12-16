@@ -13,21 +13,21 @@ import {
 } from "@/lib/shopify/operations/customer/server";
 
 const ESTIMATE_INPUT = z.strictObject({
-  lineItemId: z.string().min(1),
-  orderId: z.string().min(1),
+  lineItemId: z.string().min(1).max(255),
+  orderId: z.string().min(1).max(255),
   quantity: z.number().int().min(1).max(99),
 });
 
 const SUBMIT_INPUT = z.strictObject({
-  lineItemId: z.string().min(1),
+  lineItemId: z.string().min(1).max(255),
   note: z.string().max(1000).optional(),
-  orderId: z.string().min(1),
+  orderId: z.string().min(1).max(255),
   quantity: z.number().int().min(1).max(99),
-  reasonDefinitionId: z.string().min(1).optional(),
+  reasonDefinitionId: z.string().min(1).max(255).optional(),
   reasonLabel: z.string().min(1).max(120),
   refundMethod: z.enum(["original", "wallet"]).optional(),
   replacementLabel: z.string().max(200).optional(),
-  replacementVariantId: z.string().min(1).optional(),
+  replacementVariantId: z.string().min(1).max(255).optional(),
   resolution: z.enum(["exchange", "return"]),
 });
 

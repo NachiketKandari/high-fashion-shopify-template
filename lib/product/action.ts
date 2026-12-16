@@ -8,8 +8,16 @@ import type { QuickShopProduct, SelectedOption } from "@/lib/product/types";
 import { fetchProductVariant } from "@/lib/shopify/operations/products/server";
 
 const QUICK_SHOP_INPUT = z.strictObject({
-  handle: z.string().min(1),
-  selectedOptions: z.array(z.strictObject({ name: z.string(), value: z.string() })).optional(),
+  handle: z.string().min(1).max(255),
+  selectedOptions: z
+    .array(
+      z.strictObject({
+        name: z.string().min(1).max(100),
+        value: z.string().min(1).max(200),
+      }),
+    )
+    .max(10)
+    .optional(),
 });
 
 // Purchase data loads on intent so catalog grids do not carry every product's variants.

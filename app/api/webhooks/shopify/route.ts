@@ -60,7 +60,7 @@ export async function POST(request: Request) {
       return Response.json({ error: "Could not record the paid cart" }, { status: 500 });
     }
 
-    return Response.json({ cartToken, success: true, topic });
+    return Response.json({ success: true, topic });
   }
 
   const tagsInvalidated: string[] = [];

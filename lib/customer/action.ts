@@ -21,7 +21,7 @@ import type { AccountActionResult } from "./types";
 const MAX_FIELD_LENGTH = 255;
 const MAX_NAME_LENGTH = 100;
 
-const ADDRESS_VALUE = z.string().optional();
+const ADDRESS_VALUE = z.string().max(MAX_FIELD_LENGTH).optional();
 
 const ADDRESS_INPUT = z.strictObject({
   address1: ADDRESS_VALUE,
@@ -36,7 +36,7 @@ const ADDRESS_INPUT = z.strictObject({
   zoneCode: ADDRESS_VALUE,
 } satisfies Partial<Record<keyof CustomerAddressInput, typeof ADDRESS_VALUE>>);
 
-const ADDRESS_ID = z.string().min(1);
+const ADDRESS_ID = z.string().min(1).max(512);
 
 const CREATE_ADDRESS_INPUT = z.strictObject({ address: ADDRESS_INPUT, isDefault: z.boolean() });
 
@@ -48,8 +48,8 @@ const UPDATE_ADDRESS_INPUT = z.strictObject({
 
 const PROFILE_INPUT = z.strictObject({
   emailMarketing: z.boolean(),
-  firstName: z.string(),
-  lastName: z.string(),
+  firstName: z.string().max(MAX_NAME_LENGTH),
+  lastName: z.string().max(MAX_NAME_LENGTH),
 });
 
 const UPPERCASE_FIELDS = new Set<keyof CustomerAddressInput>(["countryCode", "zoneCode"]);

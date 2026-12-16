@@ -141,6 +141,7 @@ function StageBox({ order, view }: { order: CustomerOrder; view: OrderTrackingVi
 
   if (view.stage === "dispatched") {
     const parcels = view.tracking.length > 0 ? view.tracking : null;
+    const trackingUrl = parcels?.find((parcel) => parcel.url)?.url ?? order.statusPageUrl;
 
     return (
       <section className="grid gap-3 border border-ink-strong p-5">
@@ -165,20 +166,20 @@ function StageBox({ order, view }: { order: CustomerOrder; view: OrderTrackingVi
         <p className="type-body-sm text-ink-muted">
           Your courier’s tracking page has the latest movements.
         </p>
-        <Button
-          className="w-full"
-          render={
-            <a
-              href={parcels?.find((parcel) => parcel.url)?.url ?? order.statusPageUrl}
-              rel="noopener noreferrer"
-              target="_blank"
-            />
-          }
-          size="xl"
-          variant="outlineStrong"
-        >
-          Track Parcel
-        </Button>
+        {trackingUrl ? (
+          <Button
+            className="w-full"
+            render={<a href={trackingUrl} rel="noopener noreferrer" target="_blank" />}
+            size="xl"
+            variant="outlineStrong"
+          >
+            Track Parcel
+          </Button>
+        ) : (
+          <Button className="w-full" disabled size="xl" variant="outlineStrong">
+            Track Parcel
+          </Button>
+        )}
       </section>
     );
   }

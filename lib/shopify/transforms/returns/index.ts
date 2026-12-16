@@ -11,7 +11,7 @@ import type {
   ReturnSummary,
   ReturnableItem,
 } from "@/lib/returns/types";
-import { transformImage } from "@/lib/shopify/transforms/product";
+import { safeExternalUrl, transformImage } from "@/lib/shopify/transforms/product";
 import type {
   ShopifyCalculatedReturn,
   ShopifyReturn,
@@ -111,12 +111,12 @@ export function transformReturn(request: ShopifyReturn): ReturnRequest {
     name: request.name,
     reverseDelivery: reverseDelivery
       ? {
-          labelUrl: reverseDelivery.deliverable?.label?.publicFileUrl ?? null,
+          labelUrl: safeExternalUrl(reverseDelivery.deliverable?.label?.publicFileUrl),
           tracking: tracking
             ? {
                 carrierName: tracking.carrierName ?? null,
                 number: tracking.trackingNumber ?? null,
-                url: tracking.trackingUrl ?? null,
+                url: safeExternalUrl(tracking.trackingUrl),
               }
             : null,
         }
